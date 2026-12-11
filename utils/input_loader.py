@@ -1,5 +1,6 @@
 # Owner: Catherin Vidjuro Baka (224IT02001297)
 import csv
+import json
 from pathlib import Path
 from typing import List
 
@@ -27,7 +28,19 @@ def load_processes(file_path: str) -> List[Process]:
                         priority=int(row.get("priority", 1)),
                     )
                 )
+    elif ext == ".json":
+        with open(path, mode="r", encoding="utf-8") as f:
+            data = json.load(f)
+            for item in data:
+                processes.append(
+                    Process(
+                        pid=str(item["pid"]).strip(),
+                        arrival_time=int(item["arrival_time"]),
+                        burst_time=int(item["burst_time"]),
+                        priority=int(item.get("priority", 1)),
+                    )
+                )
     else:
-        raise ValueError(f"Unsupported file format '{ext}'.")
+        raise ValueError(f"Unsupported file format '{ext}'. Use .csv or .json.")
 
     return sorted(processes, key=lambda p: (p.arrival_time, p.pid))
