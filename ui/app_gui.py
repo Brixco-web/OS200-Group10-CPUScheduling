@@ -80,7 +80,8 @@ class CPUSchedulerApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("OS200 Group 10 — CPU Scheduling Simulator")
-        self.root.geometry("1240x820")
+        self.root.geometry("1150x740")
+        self.root.minsize(640, 480)
         self.root.configure(bg="#0F172A")
 
         self.processes: List[Process] = [
@@ -128,8 +129,48 @@ class CPUSchedulerApp:
         )
 
     def _build_layout(self):
+        # Outer scrollable container (vertical + horizontal scrollbars)
+        outer = ttk.Frame(self.root, style="Dark.TFrame")
+        outer.pack(fill=tk.BOTH, expand=True)
+
+        v_scroll = ttk.Scrollbar(outer, orient=tk.VERTICAL)
+        v_scroll.pack(side=tk.RIGHT, fill=tk.Y)
+
+        h_scroll = ttk.Scrollbar(outer, orient=tk.HORIZONTAL)
+        h_scroll.pack(side=tk.BOTTOM, fill=tk.X)
+
+        self.scroll_canvas = tk.Canvas(
+            outer,
+            bg="#0F172A",
+            highlightthickness=0,
+            yscrollcommand=v_scroll.set,
+            xscrollcommand=h_scroll.set,
+        )
+        self.scroll_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        v_scroll.config(command=self.scroll_canvas.yview)
+        h_scroll.config(command=self.scroll_canvas.xview)
+
+        self.content_frame = ttk.Frame(self.scroll_canvas, style="Dark.TFrame")
+        self._canvas_win = self.scroll_canvas.create_window((0, 0), window=self.content_frame, anchor="nw")
+
+        def _on_frame_configure(_event):
+            self.scroll_canvas.configure(scrollregion=self.scroll_canvas.bbox("all"))
+
+        def _on_canvas_configure(event):
+            # Keep content at least as wide as the window, or minimum 980px for clean charts
+            min_width = max(event.width, 980)
+            self.scroll_canvas.itemconfigure(self._canvas_win, width=min_width)
+
+        def _on_mousewheel(event):
+            self.scroll_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+        self.content_frame.bind("<Configure>", _on_frame_configure)
+        self.scroll_canvas.bind("<Configure>", _on_canvas_configure)
+        self.root.bind_all("<MouseWheel>", _on_mousewheel)
+
         # Top Title Bar
-        top_bar = ttk.Frame(self.root, style="Dark.TFrame", padding=(14, 10))
+        top_bar = ttk.Frame(self.content_frame, style="Dark.TFrame", padding=(14, 10))
         top_bar.pack(fill=tk.X)
         ttk.Label(
             top_bar,
@@ -142,12 +183,17 @@ class CPUSchedulerApp:
             style="Dark.TLabel",
         ).pack(side=tk.RIGHT)
 
-        # Control Panel
-        ctrl = ttk.Frame(self.root, style="Card.TFrame", padding=10)
+        # Control Panel (2 tidy rows so nothing clips on smaller screens)
+        ctrl = ttk.Frame(self.content_frame, style="Card.TFrame", padding=10)
         ctrl.pack(fill=tk.X, padx=14, pady=(0, 8))
 
+        row1 = ttk.Frame(ctrl, style="Card.TFrame")
+        row1.pack(fill=tk.X, pady=(0, 6))
+        row2 = ttk.Frame(ctrl, style="Card.TFrame")
+        row2.pack(fill=tk.X)
+
         btn_load = tk.Button(
-            ctrl,
+            row1,
             text="Load CSV / JSON",
             command=self.on_load_file,
             bg="#0284C7",
@@ -158,24 +204,20 @@ class CPUSchedulerApp:
             pady=4,
             cursor="hand2",
         )
-        btn_load.pack(side=tk.LEFT, padx=(0, 12))
+        btn_load.pack(side=tk.LEFT, padx=(0, 14))
 
-        params = [
+        row1_params = [
             ("RR Quantum:", self.quantum_var),
             ("Aging Int:", self.aging_var),
-            ("MLFQ Q0:", self.mlfq_q0_var),
-            ("MLFQ Q1:", self.mlfq_q1_var),
-            ("MLFQ Q2:", self.mlfq_q2_var),
-            ("Boost:", self.boost_var),
             ("CS Cost:", self.cs_cost_var),
         ]
-        for label_text, var in params:
-            ttk.Label(ctrl, text=label_text, style="Card.TLabel").pack(side=tk.LEFT, padx=(6, 2))
+        for label_text, var in row1_params:
+            ttk.Label(row1, text=label_text, style="Card.TLabel").pack(side=tk.LEFT, padx=(6, 2))
             sb = tk.Spinbox(
-                ctrl,
-                from_=0 if "CS" in label_text or "Boost" in label_text else 1,
+                row1,
+                from_=0 if "CS" in label_text else 1,
                 to=50,
-                width=4,
+                width=5,
                 textvariable=var,
                 bg="#0F172A",
                 fg="#F8FAFC",
@@ -183,36 +225,58 @@ class CPUSchedulerApp:
                 relief=tk.FLAT,
                 font=("Consolas", 9),
             )
-            sb.pack(side=tk.LEFT, padx=(0, 6))
+            sb.pack(side=tk.LEFT, padx=(0, 10))
 
         btn_run = tk.Button(
-            ctrl,
+            row1,
             text="Run & Compare",
             command=self.run_simulation,
             bg="#10B981",
             fg="white",
             font=("Segoe UI", 9, "bold"),
             relief=tk.FLAT,
-            padx=12,
+            padx=14,
             pady=4,
             cursor="hand2",
         )
         btn_run.pack(side=tk.RIGHT)
 
+        row2_params = [
+            ("MLFQ Q0:", self.mlfq_q0_var),
+            ("MLFQ Q1:", self.mlfq_q1_var),
+            ("MLFQ Q2:", self.mlfq_q2_var),
+            ("Boost Interval:", self.boost_var),
+        ]
+        for label_text, var in row2_params:
+            ttk.Label(row2, text=label_text, style="Card.TLabel").pack(side=tk.LEFT, padx=(6, 2))
+            sb = tk.Spinbox(
+                row2,
+                from_=0 if "Boost" in label_text else 1,
+                to=100,
+                width=5,
+                textvariable=var,
+                bg="#0F172A",
+                fg="#F8FAFC",
+                buttonbackground="#334155",
+                relief=tk.FLAT,
+                font=("Consolas", 9),
+            )
+            sb.pack(side=tk.LEFT, padx=(0, 10))
+
         # Matplotlib Figure (Gantt Chart + Comparison Bar Chart)
-        chart_frame = ttk.Frame(self.root, style="Card.TFrame", padding=6)
+        chart_frame = ttk.Frame(self.content_frame, style="Card.TFrame", padding=6)
         chart_frame.pack(fill=tk.BOTH, expand=True, padx=14, pady=(0, 8))
 
-        self.fig = Figure(figsize=(11, 5.2), dpi=100, facecolor="#1E293B")
+        self.fig = Figure(figsize=(10.5, 5.4), dpi=100, facecolor="#1E293B")
         self.ax_gantt = self.fig.add_subplot(2, 1, 1)
         self.ax_bar = self.fig.add_subplot(2, 1, 2)
-        self.fig.subplots_adjust(hspace=0.45, left=0.16, right=0.97, top=0.92, bottom=0.12)
+        self.fig.subplots_adjust(hspace=0.48, left=0.18, right=0.97, top=0.91, bottom=0.12)
 
         self.canvas = FigureCanvasTkAgg(self.fig, master=chart_frame)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
         # Comparison Metrics Table
-        table_frame = ttk.Frame(self.root, style="Card.TFrame", padding=6)
+        table_frame = ttk.Frame(self.content_frame, style="Card.TFrame", padding=6)
         table_frame.pack(fill=tk.X, padx=14, pady=(0, 12))
 
         cols = ("Algorithm", "Avg WT", "Avg TAT", "Avg RT", "CPU %", "Context Switches", "Total Time")
