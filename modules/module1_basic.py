@@ -108,3 +108,52 @@ def sjf_schedule(processes: List[Process]) -> ScheduleResult:
         metrics=_compute_metrics(processes, timeline, completion, first_run),
     )
 
+def srtf_schedule(processes: List[Process]) -> ScheduleResult:
+    """Shortest Remaining Time First (Preemptive SJF)."""
+    if not processes:
+        return ScheduleResult(
+            algorithm_name="SRTF", metrics=_compute_metrics([], [], {}, {})
+        )
+
+    rem_time: Dict[str, int] = {p.pid: p.burst_time for p in processes}
+    completion: Dict[str, int] = {}
+    first_run: Dict[str, int] = {}
+    raw_ticks: List[Tuple[str, int, int]] = []
+    t = 0
+    finished = 0
+    total = len(processes)
+
+    while finished < total:
+        available = [p for p in processes if p.arrival_time <= t and rem_time[p.pid] > 0]
+        if not available:
+            raw_ticks.append(("IDLE", t, t + 1))
+            t += 1
+            continue
+
+        chosen = min(available, key=lambda p: (rem_time[p.pid], p.arrival_time, p.pid))
+        if chosen.pid not in first_run:
+            first_run[chosen.pid] = t
+
+        raw_ticks.append((chosen.pid, t, t + 1))
+        rem_time[chosen.pid] -= 1
+        t += 1
+        if rem_time[chosen.pid] == 0:
+            completion[chosen.pid] = t
+            finished += 1
+
+    timeline: List[Tuple[str, int, int]] = [raw_ticks[0]]
+    for label, start, end in raw_ticks[1:]:
+        pl, ps, pe = timeline[-1]
+        if label == pl and start == pe:
+            timeline[-1] = (pl, ps, end)
+        else:
+            timeline.append((label, start, end))
+
+    return ScheduleResult(
+        algorithm_name="SRTF (Preemptive)",
+        timeline=timeline,
+        completion_times=completion,
+        first_run_times=first_run,
+        metrics=_compute_metrics(processes, timeline, completion, first_run),
+    )
+
