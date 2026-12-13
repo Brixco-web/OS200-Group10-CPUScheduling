@@ -76,3 +76,35 @@ def fcfs_schedule(processes: List[Process]) -> ScheduleResult:
         first_run_times=first_run,
         metrics=_compute_metrics(processes, timeline, completion, first_run),
     )
+
+def sjf_schedule(processes: List[Process]) -> ScheduleResult:
+    """Shortest Job First (Non-preemptive)."""
+    remaining = list(processes)
+    timeline: List[Tuple[str, int, int]] = []
+    completion: Dict[str, int] = {}
+    first_run: Dict[str, int] = {}
+    t = 0
+
+    while remaining:
+        available = [p for p in remaining if p.arrival_time <= t]
+        if not available:
+            next_arrival = min(p.arrival_time for p in remaining)
+            timeline.append(("IDLE", t, next_arrival))
+            t = next_arrival
+            available = [p for p in remaining if p.arrival_time <= t]
+
+        chosen = min(available, key=lambda p: (p.burst_time, p.arrival_time, p.pid))
+        remaining.remove(chosen)
+        first_run[chosen.pid] = t
+        timeline.append((chosen.pid, t, t + chosen.burst_time))
+        t += chosen.burst_time
+        completion[chosen.pid] = t
+
+    return ScheduleResult(
+        algorithm_name="SJF (Non-Preemptive)",
+        timeline=timeline,
+        completion_times=completion,
+        first_run_times=first_run,
+        metrics=_compute_metrics(processes, timeline, completion, first_run),
+    )
+
