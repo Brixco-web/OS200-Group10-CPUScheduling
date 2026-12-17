@@ -183,17 +183,12 @@ class CPUSchedulerApp:
             style="Dark.TLabel",
         ).pack(side=tk.RIGHT)
 
-        # Control Panel (2 tidy rows so nothing clips on smaller screens)
-        ctrl = ttk.Frame(self.content_frame, style="Card.TFrame", padding=10)
+        # Control Panel (single neat row across the top)
+        ctrl = ttk.Frame(self.content_frame, style="Card.TFrame", padding=(10, 8))
         ctrl.pack(fill=tk.X, padx=14, pady=(0, 8))
 
-        row1 = ttk.Frame(ctrl, style="Card.TFrame")
-        row1.pack(fill=tk.X, pady=(0, 6))
-        row2 = ttk.Frame(ctrl, style="Card.TFrame")
-        row2.pack(fill=tk.X)
-
         btn_load = tk.Button(
-            row1,
+            ctrl,
             text="Load CSV / JSON",
             command=self.on_load_file,
             bg="#0284C7",
@@ -204,20 +199,24 @@ class CPUSchedulerApp:
             pady=4,
             cursor="hand2",
         )
-        btn_load.pack(side=tk.LEFT, padx=(0, 14))
+        btn_load.pack(side=tk.LEFT, padx=(0, 10))
 
-        row1_params = [
-            ("RR Quantum:", self.quantum_var),
-            ("Aging Int:", self.aging_var),
-            ("CS Cost:", self.cs_cost_var),
+        params = [
+            ("RR Q:", self.quantum_var, 1, 50),
+            ("Aging:", self.aging_var, 0, 50),
+            ("Q0:", self.mlfq_q0_var, 1, 50),
+            ("Q1:", self.mlfq_q1_var, 1, 50),
+            ("Q2:", self.mlfq_q2_var, 1, 50),
+            ("Boost:", self.boost_var, 0, 100),
+            ("CS Cost:", self.cs_cost_var, 0, 50),
         ]
-        for label_text, var in row1_params:
-            ttk.Label(row1, text=label_text, style="Card.TLabel").pack(side=tk.LEFT, padx=(6, 2))
+        for label_text, var, min_val, max_val in params:
+            ttk.Label(ctrl, text=label_text, style="Card.TLabel").pack(side=tk.LEFT, padx=(4, 2))
             sb = tk.Spinbox(
-                row1,
-                from_=0 if "CS" in label_text else 1,
-                to=50,
-                width=5,
+                ctrl,
+                from_=min_val,
+                to=max_val,
+                width=3,
                 textvariable=var,
                 bg="#0F172A",
                 fg="#F8FAFC",
@@ -225,43 +224,21 @@ class CPUSchedulerApp:
                 relief=tk.FLAT,
                 font=("Consolas", 9),
             )
-            sb.pack(side=tk.LEFT, padx=(0, 10))
+            sb.pack(side=tk.LEFT, padx=(0, 6))
 
         btn_run = tk.Button(
-            row1,
+            ctrl,
             text="Run & Compare",
             command=self.run_simulation,
             bg="#10B981",
             fg="white",
             font=("Segoe UI", 9, "bold"),
             relief=tk.FLAT,
-            padx=14,
+            padx=12,
             pady=4,
             cursor="hand2",
         )
         btn_run.pack(side=tk.RIGHT)
-
-        row2_params = [
-            ("MLFQ Q0:", self.mlfq_q0_var),
-            ("MLFQ Q1:", self.mlfq_q1_var),
-            ("MLFQ Q2:", self.mlfq_q2_var),
-            ("Boost Interval:", self.boost_var),
-        ]
-        for label_text, var in row2_params:
-            ttk.Label(row2, text=label_text, style="Card.TLabel").pack(side=tk.LEFT, padx=(6, 2))
-            sb = tk.Spinbox(
-                row2,
-                from_=0 if "Boost" in label_text else 1,
-                to=100,
-                width=5,
-                textvariable=var,
-                bg="#0F172A",
-                fg="#F8FAFC",
-                buttonbackground="#334155",
-                relief=tk.FLAT,
-                font=("Consolas", 9),
-            )
-            sb.pack(side=tk.LEFT, padx=(0, 10))
 
         # Matplotlib Figure (Gantt Chart + Comparison Bar Chart)
         chart_frame = ttk.Frame(self.content_frame, style="Card.TFrame", padding=6)
