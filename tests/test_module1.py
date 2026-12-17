@@ -34,6 +34,13 @@ class TestModule1Basic(unittest.TestCase):
         self.assertEqual(res.metrics["avg_waiting_time"], 2.67)
         self.assertEqual(res.metrics["avg_turnaround_time"], 6.67)
 
+    def test_edge_case_idle_gap(self):
+        from utils.input_loader import load_processes
+
+        procs = load_processes("data/test_edge_case.csv")
+        res = fcfs_schedule(procs)
+        self.assertEqual(res.timeline[0], ("IDLE", 0, 3))
+
 
 if __name__ == "__main__":
     unittest.main()
